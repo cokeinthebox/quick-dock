@@ -313,7 +313,17 @@ namespace QuickDock
             for (int i = 0; i < 40 && !ok; i++)
             {
                 try { File.Copy(Application.ExecutablePath, target, true); ok = true; }
-                catch { Thread.Sleep(500); }
+                catch
+                {
+                    // 이전 exe가 아직 잡혀 있으면 이름을 바꿔 치우고 그 자리에 복사 (실행 중인 exe도 이름 변경은 됨)
+                    try
+                    {
+                        if (i >= 6 && File.Exists(target))
+                            File.Move(target, System.IO.Path.Combine(System.IO.Path.GetDirectoryName(target), "QuickDock.old" + DateTime.Now.Ticks + ".exe"));
+                    }
+                    catch { }
+                    Thread.Sleep(500);
+                }
             }
             Process.Start(new ProcessStartInfo(target, ok ? (show ? "--updated-show" : "--updated") : "--update-failed")
             { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(target) });
@@ -326,8 +336,16 @@ namespace QuickDock
                 for (int i = 0; i < 20; i++)
                 {
                     Thread.Sleep(1500);
-                    try { if (!File.Exists(UpdatePath)) return; File.Delete(UpdatePath); return; } catch { }
+                    try { if (File.Exists(UpdatePath)) File.Delete(UpdatePath); } catch { continue; }
+                    break;
                 }
+                // 지난 업데이트 때 치워둔 이전 exe 정리 (아직 잡혀 있으면 다음에)
+                try
+                {
+                    foreach (var f in Directory.GetFiles(AppDomain.CurrentDomain.BaseDirectory, "QuickDock.old*.exe"))
+                        try { File.Delete(f); } catch { }
+                }
+                catch { }
             });
             t.IsBackground = true;
             t.Start();
@@ -2633,7 +2651,8 @@ namespace QuickDock
                 bool updated = args.Any(a => a == "--updated" || a == "--updated-show");
                 bool startHidden = args.Any(a => a == "--tray" || a == "--updated");
                 if (!startHidden) form.ShowDock();
-                if (updated) { Updater.CleanupLater(); form.Notify("v" + BuildInfo.Version + "(으)로 업데이트됐어요"); }
+                Updater.CleanupLater();
+                if (updated) { form.Notify("v" + BuildInfo.Version + "(으)로 업데이트됐어요"); }
                 if (args.Any(a => a == "--update-failed")) form.Notify("업데이트를 적용하지 못했어요. 다음에 다시 시도할게요.");
                 Application.Run();
                 GC.KeepAlive(mutex);

@@ -32,7 +32,12 @@ $rel   = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" 
 $asset = $rel.assets | Where-Object { $_.name -eq 'QuickDock.exe' } | Select-Object -First 1
 if (-not $asset) { throw '릴리스에서 QuickDock.exe를 찾지 못했어요.' }
 Write-Host "$($rel.tag_name) 내려받는 중..."
-Invoke-WebRequest $asset.browser_download_url -OutFile $exe -UseBasicParsing
+$tmp = "$exe.new"
+Invoke-WebRequest $asset.browser_download_url -OutFile $tmp -UseBasicParsing
+# 끝나는 중인 이전 프로세스가 파일을 잡고 있어도 교체되도록: 기존 exe는 이름만 바꿔 치워둠 (실행 중인 exe도 이름 변경은 가능)
+Get-ChildItem $dir -Filter 'QuickDock.old*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+if (Test-Path $exe) { Move-Item $exe (Join-Path $dir ("QuickDock.old{0}.exe" -f [DateTime]::Now.Ticks)) -Force }
+Move-Item $tmp $exe -Force
 
 if ($ImportConfig -and (Test-Path $ImportConfig) -and -not (Test-Path (Join-Path $dir 'QuickDock.json'))) {
     Copy-Item $ImportConfig (Join-Path $dir 'QuickDock.json')
