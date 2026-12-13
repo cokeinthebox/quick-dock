@@ -634,6 +634,39 @@ namespace QuickDock
             SendMessage(dv, 0x111 /*WM_COMMAND*/, (IntPtr)0x7402, IntPtr.Zero);
             return true;
         }
+
+        // ── 휴지통 ──
+        [StructLayout(LayoutKind.Sequential)]
+        struct SHQUERYRBINFO { public int cbSize; public long i64Size; public long i64NumItems; }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHEmptyRecycleBin(IntPtr owner, string root, uint flags);
+
+        public static bool RecycleBinInfo(out long count, out long bytes)
+        {
+            var q = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
+            int hr = SHQueryRecycleBin(null, ref q);
+            count = q.i64NumItems; bytes = q.i64Size;
+            return hr == 0;
+        }
+
+        // 윈도우 기본 확인창("영구 삭제하시겠습니까?")을 띄운 뒤 비워요. 사용자가 '아니요'를 누르면 아무것도 지우지 않아요.
+        public static bool EmptyRecycleBin(IntPtr owner)
+        {
+            return SHEmptyRecycleBin(owner, null, 0) == 0;
+        }
+
+        public static void OpenRecycleBin()
+        {
+            try { Process.Start("explorer.exe", "shell:RecycleBinFolder"); } catch { }
+        }
+
+        public static string SizeText(long b)
+        {
+            if (b >= 1L << 30) return (b / (double)(1L << 30)).ToString("0.0") + " GB";
+            if (b >= 1L << 20) return (b / (double)(1L << 20)).ToString("0.0") + " MB";
+            if (b >= 1L << 10) return (b / 1024.0).ToString("0") + " KB";
+            return b + " B";
+        }
     }
 
     // ───────────────────────── 아이콘 ─────────────────────────
@@ -2341,6 +2374,19 @@ namespace QuickDock
             m.Show(grid, p);
         }
 
+        void EmptyRecycleBin()
+        {
+            long before, bytes, after, b2;
+            SysTools.RecycleBinInfo(out before, out bytes);
+            suppressHide = true;
+            try { SysTools.EmptyRecycleBin(Visible ? Handle : IntPtr.Zero); }
+            finally { suppressHide = false; }
+            if (!SysTools.RecycleBinInfo(out after, out b2)) after = before;
+            if (after == 0 && before > 0) Notify("휴지통을 비웠어요 (" + before + "개 · " + SysTools.SizeText(bytes) + " 정리)");
+            else if (after < before) Notify((before - after) + "개를 정리했어요 (남은 항목 " + after + "개)");
+            else Notify("휴지통을 그대로 두었어요");
+        }
+
         void RemoveItems(List<Item> targets)
         {
             foreach (var t in targets)
@@ -2391,6 +2437,11 @@ namespace QuickDock
                     : iconsHidden ? "바탕화면 아이콘을 다시 보이게 했어요"
                     : "바탕화면 아이콘을 숨겼어요 (파일은 그대로예요) — " + HotkeyLabel(cfg.Hotkey) + "로 QuickDock을 여세요");
             }).Checked = iconsHidden;
+            long rbCount, rbBytes;
+            bool rbOk = SysTools.RecycleBinInfo(out rbCount, out rbBytes);
+            var rb = AddMenu(m, rbOk ? (rbCount > 0 ? "휴지통  (" + rbCount + "개 · " + SysTools.SizeText(rbBytes) + ")" : "휴지통  (비어 있음)") : "휴지통", null);
+            AddSub(rb, "휴지통 열기", () => { SysTools.OpenRecycleBin(); if (!cfg.Pinned) HideDock(); }).Font = Theme.FontBold;
+            AddSub(rb, "휴지통 비우기...", () => BeginInvoke(new Action(EmptyRecycleBin))).Enabled = !rbOk || rbCount > 0;
             AddMenu(m, "미니 모드 (아이콘만 작게)", ToggleCompact).Checked = cfg.Compact;
             AddMenu(m, "실행 중인 앱 보기 / 종료", () => { if (!Visible) ShowDock(); SwitchTab("*run"); });
             AddMenu(m, "자동 시작 앱 관리", () => { if (!Visible) ShowDock(); SwitchTab("*startup"); });
