@@ -327,8 +327,18 @@ namespace QuickDock
                     Thread.Sleep(500);
                 }
             }
-            Process.Start(new ProcessStartInfo(target, ok ? (show ? "--updated-show" : "--updated") : "--update-failed")
-            { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(target) });
+            // 백신이 막 바뀐 exe를 검사하는 동안 실행이 잠깐 거부될 수 있어서, 몇 번 다시 시도해요 (실패해도 죽지 않게)
+            string arg = ok ? (show ? "--updated-show" : "--updated") : "--update-failed";
+            for (int i = 0; i < 15; i++)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(target, arg)
+                    { UseShellExecute = i % 2 == 1, WorkingDirectory = System.IO.Path.GetDirectoryName(target) });
+                    return;
+                }
+                catch { Thread.Sleep(1000); }
+            }
         }
 
         public static void CleanupLater()
