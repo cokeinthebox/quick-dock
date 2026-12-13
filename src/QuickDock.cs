@@ -2579,6 +2579,21 @@ namespace QuickDock
     {
         [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
 
+        static bool OtherInstanceAlive()
+        {
+            int me;
+            using (var p = Process.GetCurrentProcess()) me = p.Id;
+            foreach (var p in Process.GetProcessesByName("QuickDock"))
+            {
+                using (p)
+                {
+                    try { if (p.Id != me && !p.HasExited) return true; }
+                    catch { return true; } // 확인할 수 없으면 살아 있다고 봄
+                }
+            }
+            return false;
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -2594,11 +2609,17 @@ namespace QuickDock
                 return;
             }
 
-            bool created;
-            using (var mutex = new Mutex(true, "QuickDock.SingleInstance", out created))
+            using (var mutex = new Mutex(false, "QuickDock.SingleInstance"))
             using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, "QuickDock.ShowSignal"))
             {
-                if (!created)
+                // 업데이트 직후엔 이전 프로세스가 끝나는 중일 수 있어 조금 더 기다림
+                bool relaunch = args.Any(a => a.StartsWith("--update"));
+                bool got;
+                try { got = mutex.WaitOne(relaunch ? 15000 : 300); }
+                catch (AbandonedMutexException) { got = true; }
+                // 이미 끝났는데 흔적만 남은 프로세스가 잡고 있는 경우: 살아 있는 QuickDock이 없으면 그냥 시작
+                if (!got && !OtherInstanceAlive()) got = true;
+                if (!got)
                 {
                     // 이미 실행 중이면 그 창을 띄우고 종료
                     AllowSetForegroundWindow(-1);
