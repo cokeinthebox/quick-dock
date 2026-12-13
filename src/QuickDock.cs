@@ -255,7 +255,7 @@ namespace QuickDock
 
         static WebClient Client()
         {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
             var wc = new WebClient { Encoding = Encoding.UTF8 };
             wc.Headers[HttpRequestHeader.UserAgent] = "QuickDock-Updater";
             return wc;
@@ -287,6 +287,8 @@ namespace QuickDock
         public static string Download(Info i)
         {
             string tmp = UpdatePath;
+            if (!i.Url.StartsWith("https://github.com/" + BuildInfo.Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("예상하지 못한 다운로드 주소예요");
             using (var wc = Client()) wc.DownloadFile(i.Url, tmp);
             var b = File.ReadAllBytes(tmp);
             if (b.Length < 20000 || b[0] != 'M' || b[1] != 'Z') { File.Delete(tmp); throw new Exception("받은 파일이 올바르지 않아요"); }
@@ -1372,6 +1374,12 @@ namespace QuickDock
                     else if (Updater.IsDevBuild && !manual) msg = null;
                     else path = Updater.Download(info);
                     if (path != null) msg = info.Tag;
+                }
+                catch (WebException ex)
+                {
+                    if (manual) msg = ex.Status == WebExceptionStatus.Timeout || ex.Status == WebExceptionStatus.ConnectFailure
+                        ? "인터넷에 연결하지 못했어요 — 백신 방화벽에서 QuickDock 허용이 필요할 수 있어요"
+                        : "업데이트 확인 실패: " + ex.Message;
                 }
                 catch (Exception ex) { if (manual) msg = "업데이트 확인 실패: " + ex.Message; }
                 try

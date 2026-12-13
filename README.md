@@ -10,6 +10,7 @@ irm https://raw.githubusercontent.com/cokeinthebox/quick-dock/main/install.ps1 |
 ```
 - `%LOCALAPPDATA%\Programs\QuickDock`에 설치, 시작 메뉴 등록, 윈도우 시작 시 트레이에서 자동 실행
 - **자동 업데이트**: 켤 때와 6시간마다 새 릴리스를 확인해서, 창이 닫혀 있을 때 조용히 교체·재시작 (메뉴 > 자동 업데이트로 끄기 가능, 메뉴 > 업데이트 확인으로 즉시 확인)
+- 백신 방화벽(예: AhnLab V3)이 처음 보는 프로그램의 인터넷 연결을 막으면 자동 업데이트가 동작하지 않아요. 백신의 방화벽/프로그램 제어 설정에서 `%LOCALAPPDATA%\Programs\QuickDock\QuickDock.exe`를 허용하거나, 위 설치 명령을 다시 실행하면 최신 버전으로 바뀝니다 (설정은 유지).
 - 제거: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/cokeinthebox/quick-dock/main/install.ps1))) -Uninstall`
 
 ## 배포 흐름 (개발자용)
