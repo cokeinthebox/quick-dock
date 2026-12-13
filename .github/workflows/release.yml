@@ -1,0 +1,35 @@
+name: release
+
+# main에 코드가 올라오면 자동으로 빌드해서 새 릴리스를 만들어요.
+# 설치된 QuickDock은 이 릴리스를 보고 스스로 업데이트해요.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'build.ps1'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -Version "1.0.${{ github.run_number }}" -Repo "${{ github.repository }}"
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          $tag = "v1.0.${{ github.run_number }}"
+          $notes = if ($env:COMMIT_MSG) { $env:COMMIT_MSG } else { "QuickDock $tag" }
+          gh release create $tag QuickDock.exe install.ps1 --title "QuickDock $tag" --notes "$notes" --latest

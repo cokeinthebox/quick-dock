@@ -1,0 +1,8 @@
+# 빌드 결과물 (릴리스에서 배포)
+QuickDock.exe
+QuickDock.update.exe
+src/BuildInfo.cs
+
+# 개인 설정 (프로그램 목록, 창 위치 등)
+QuickDock.json
+QuickDock.json.tmp
